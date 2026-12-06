@@ -43,31 +43,62 @@ minigit/
 | --- | --- | --- |
 | CMake | ≥ 3.20 | 已在 4.5.1 上验证 |
 | C++ 编译器 | 支持 C++20 | 已验证 GCC 16.2 (MSYS2 UCRT64)；MSVC 2019+ 亦可 |
+| Ninja（可选） | ≥ 1.10 | 有就用，编译比 Make 快一倍；没有就退回 MinGW Makefiles |
 | Git | 任意 | 我们用 git 管代码，项目本身也实现 git 的核心概念 |
+
+### 装 CMake（Windows + MSYS2 环境）
+
+本机已在 `D:\Apps\ucrt64\bin\cmake.exe`（4.5.1）装好，命令行直接敲 `cmake --version` 能出版本号就说明就绪。
+
+换台机器时二选一：
+
+```bash
+# 方式一：MSYS2 包管理器（推荐，装完即带 ninja）
+pacman -S --needed mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+
+# 方式二：官方安装包
+winget install --id Kitware.CMake -e
+```
+
+> 踩坑记录：`pacman` 的 ucrt64 版 cmake 若和系统里的 zlib/openssl 版本不匹配，会以
+> `0xC0000135 (STATUS_DLL_NOT_FOUND)` 静默退出。遇到就把 `pacman -Syu` 跑到最新，
+> 或直接用官方 Windows 构建覆盖 `ucrt64/bin/cmake.exe`。
 
 ## 构建与运行
 
+推荐用 `CMakePresets.json`（生成器、构建目录、并行度都写在里面，两个人环境不同也不会吵）：
+
 ```bash
 cd minigit
-mkdir -p build && cd build
-cmake ..              # 首次配置：会自动检测/下载 nlohmann_json、Catch2、FTXUI
-cmake --build . -j    # 编译
+cmake --preset dev              # 配置：Ninja + Debug，生成到 build/
+cmake --build --preset dev      # 编译（并行 8 任务）
+ctest --preset dev              # 跑测试
 ```
 
-**Windows + MinGW** 请显式指定生成器（否则可能找不到 make）：
+没有 ninja 的机器用 Make 版预设：
 
 ```bash
-cmake -G "MinGW Makefiles" -DCMAKE_CXX_COMPILER=g++ -DCMAKE_MAKE_PROGRAM=mingw32-make ..
+cmake --preset mingw
+cmake --build --preset mingw
+```
+
+不想用 preset 的等价老写法：
+
+```bash
+mkdir -p build && cd build
+cmake -G "Ninja" ..            # 或 -G "MinGW Makefiles"
 cmake --build . -j 8
 ```
 
-编译产物（单配置生成器）就在 `build/` 下：
+> 注意：Windows 上直接敲 `cmake ..` 时，CMake 可能默认选 NMake 生成器然后报
+> `nmake 找不到`，所以务必显式 `-G`（或用 preset）。
+
+编译产物就在 `build/` 下：
 
 ```bash
-./minigit init        # 在当前目录建 .minigit/，打印 "Repository init called"
-./minigit --help      # 查看全部子命令
-./test_minigit        # 跑 Catch2 测试
-ctest --output-on-failure
+./build/minigit init      # 在当前目录建 .minigit/，打印 "Repository init called"
+./build/minigit --help    # 查看全部子命令
+./build/test_minigit      # 跑 Catch2 测试
 ```
 
 ### 常用 CMake 开关

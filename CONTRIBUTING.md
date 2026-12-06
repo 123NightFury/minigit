@@ -37,7 +37,7 @@ git push -u origin feat/A-core
 ```
 
 合并方式：在 GitHub/Gitee 上发起 Pull Request，**另一个人 review 通过后再合并**。
-合并前必须保证：`cmake --build .` 通过 + `./test_minigit` 全绿 + 已跑过 `clang-format`。
+合并前必须保证：`cmake --build --preset dev` 通过 + `./build/test_minigit` 全绿 + 已跑过 `clang-format`。
 
 ### 提交信息格式
 
@@ -92,7 +92,7 @@ git push -u origin feat/A-core
 - 新增/修改底层函数，必须同时补 `tests/` 用例（B 主导，A 可先写草稿）。
 - 一个 `TEST_CASE` 只测一件事，名字用中文描述行为，例如 `TEST_CASE("重复 init 抛 RepositoryError")`。
 - 测试**不能**依赖当前工作目录，也不能污染项目目录 —— 统一用 `tests/TempDir.hpp` 创建临时目录。
-- 提交前本地跑一遍：`./build/bin/test_minigit`。
+- 提交前本地跑一遍：`./build/test_minigit`。
 
 ## 6. 评审清单（Review Checklist）
 

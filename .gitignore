@@ -1,5 +1,6 @@
 # ===== 构建产物（永远不要提交）=====
 build/
+build-*/
 cmake-build-*/
 out/
 bin/
