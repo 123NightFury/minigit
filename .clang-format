@@ -1,0 +1,72 @@
+# minigit 统一代码格式（A、B 双方提交前必须跑一遍 clang-format）
+# 用法：clang-format -i src/*.cpp include/*.hpp tests/*.cpp
+---
+Language: Cpp
+Standard: c++20
+BasedOnStyle: LLVM
+
+# 缩进：4 个空格，禁用 Tab
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ContinuationIndentWidth: 4
+AccessModifierOffset: -4
+
+# 行宽，超了就换行
+ColumnLimit: 100
+
+# 括号换行风格：类、结构体、函数的花括号另起一行；if/for/while 保持同行
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterClass: true
+  AfterStruct: true
+  AfterEnum: true
+  AfterUnion: true
+  AfterFunction: true
+  AfterNamespace: false
+  AfterControlStatement: Never
+  BeforeElse: false
+  BeforeCatch: false
+  BeforeLambdaBody: false
+  SplitEmptyFunction: false
+  SplitEmptyRecord: false
+  SplitEmptyNamespace: false
+
+# 指针/引用符号贴类型：int* p; const std::string& s;
+PointerAlignment: Left
+ReferenceAlignment: Pointer
+DerivePointerAlignment: false
+
+# 短函数/短 if 允许单行，减少无意义空行
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortLambdasOnASingleLine: Inline
+
+# 注释与空行
+SpacesBeforeTrailingComments: 2
+MaxEmptyLinesToKeep: 1
+ReflowComments: true
+
+# include 排序：按块保留，块内按字典序；自己的头文件放最后
+SortIncludes: CaseSensitive
+IncludeBlocks: Preserve
+IncludeCategories:
+  - Regex: '^<.*\.h>'
+    Priority: 1
+  - Regex: '^<.*>'
+    Priority: 2
+  - Regex: '^"'
+    Priority: 3
+
+# 其他
+AlignConsecutiveAssignments: false
+AlignConsecutiveDeclarations: false
+AlignTrailingComments: true
+BreakBeforeTernaryOperators: true
+ConstructorInitializerIndentWidth: 4
+Cpp11BracedListStyle: true
+SpaceAfterCStyleCast: false
+SpaceInEmptyBlock: false
+Standard: c++20

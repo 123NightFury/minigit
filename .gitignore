@@ -1,0 +1,51 @@
+# ===== 构建产物（永远不要提交）=====
+build/
+cmake-build-*/
+out/
+bin/
+obj/
+*.o
+*.obj
+*.a
+*.lib
+*.exe
+*.dll
+*.pdb
+*.ilk
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+compile_commands.json
+CTestTestfile.cmake
+Testing/
+Makefile
+*.ninja
+.ninja_deps
+.ninja_log
+
+# ===== 运行/测试产生的仓库数据（测试会在临时目录里建，这里兜底）=====
+.minigit/
+.minigit-tmp/
+*.log
+
+# ===== 第三方库源码：不入库，首次 cmake 会自动 FetchContent 下载 =====
+# 想改成"把源码也提交进去"，把下面三行删掉即可（仓库会变大 100MB+）
+third_party/*
+!third_party/README.md
+
+# ===== IDE / 编辑器 =====
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+.cache/
+.clangd/
+compile_flags.txt
+
+# ===== 系统垃圾 =====
+.DS_Store
+Thumbs.db
+desktop.ini
