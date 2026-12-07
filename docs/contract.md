@@ -13,8 +13,9 @@
 │   ├── HEAD                  # 内容固定格式："ref: refs/heads/main"
 │   ├── config.json           # 仓库配置
 │   ├── index.json            # 暂存区索引（Stage）
-│   ├── objects/              # 提交对象，按内容哈希存放
-│   │   └── <2位>/<38位>      # 例：objects/3f/a1c9...json
+│   ├── logs/                 # 运行日志（B 负责写）
+│   ├── objects/              # 对象库：提交对象 + 文件内容对象，全部是 JSON
+│   │   └── <2位>/<38位>      # 例：objects/3f/a1c9...（无扩展名，内容是 JSON 文本）
 │   └── refs/heads/
 │       └── main              # 分支引用，文件内容就是该分支最新 commit id
 └── (工作区文件...)
@@ -79,6 +80,40 @@ timestamp <timestamp>
 <message>
 ```
 
+#### 3.1.1 对象文件格式（v2）
+
+`Commit` 的 6 个字段是"内存里的样子"，**磁盘上**的对象会在外面包一层壳，
+这样才能同时存下"两条父节点"和"这一时刻的文件快照"：
+
+```json
+{
+  "type": "commit",
+  "version": 2,
+  "commit": { 6 个字段，见 3.1 },
+  "parents": ["<父提交 id>", "<第二个父提交 id，普通提交时数组只有一个元素>"],
+  "files": {
+    "src/main.cpp": "<文件内容 blob 的 sha1>",
+    "README.md": "<文件内容 blob 的 sha1>"
+  }
+}
+```
+
+| Key | 说明 |
+| --- | --- |
+| `commit` | 3.1 的 6 字段，**Key 名与顺序不变**，B 的打印代码不用改 |
+| `parents` | 父提交数组；根提交是 `[]`，普通提交 1 个，合并提交 2 个 |
+| `files` | 提交那一刻的"文件快照"：仓库相对路径 → blob 哈希 |
+
+文件内容对象（blob）：
+
+```json
+{ "type": "blob", "size": 42, "encoding": "utf-8", "content": "文件原文" }
+```
+
+`encoding` 为 `"hex"` 时，`content` 是十六进制串（用于图片等二进制文件，保证 JSON 一定装得下）。
+
+> 兼容性：读取 `parents` 缺失的旧对象时，会回退到 `commit.parent`，所以早先的单父格式不会坏。
+
 ### 3.2 `index.json`（暂存区，`class Stage`）
 
 ```json
@@ -123,10 +158,14 @@ timestamp <timestamp>
 | `normalizePath(p)` | — | 返回 `/` 分隔的相对路径 | 越界/空 → `PathError` |
 | `currentBranch()` | — | `"main"` 这类分支名 | detached 返回 `""` |
 | `headCommit()` | 已初始化 | `std::optional<Commit>` | 空仓库返回 `nullopt` |
-| `add(file)` | 已初始化 | 文件进索引并落盘 | 文件不存在 → `PathError` |
+| `add(file)` | 已初始化 | 文件进索引 + 内容进对象库并落盘 | 文件不存在 → `PathError`；`add` 目录等价于递归添加 |
+| `addAll()` | 已初始化 | 按 `.gitignore` 扫描后全部暂存 | 无 |
+| `status()` | 已初始化 | 返回 未跟踪/已暂存/已修改/已删除（**不返回 unmodified**） | 无 |
 | `commit(msg)` | 已初始化、暂存区非空 | 生成对象、更新分支、清空索引 | 空 msg → `UsageError`；空索引 → `RepositoryError` |
-| `merge(name)` | 已初始化 | 合并成功 | 冲突 → `MergeConflictError` |
-| `log(limit)` | 已初始化 | 从新到旧，`limit==0` 表示全部 | 无提交返回空 vector |
+| `createBranch(name)` | 已初始化 | 建 `refs/heads/<name>` | 重名/非法名 → `RepositoryError` |
+| `checkout(name)` | 已初始化 | 还原目标分支的快照到工作区 | 分支不存在/工作区脏 → `RepositoryError` |
+| `merge(name)` | 已初始化 | 快进或三方合并，必要时生成双父提交 | 冲突 → `MergeConflictError`；目标无提交 → `RepositoryError` |
+| `log(limit)` | 已初始化 | 从新到旧（BFS + 时间戳），`limit==0` 表示全部 | 无提交返回空 vector |
 
 ### Stage
 
@@ -138,7 +177,9 @@ timestamp <timestamp>
 
 ## 5. 已知简化（写报告时要说明）
 
-1. 提交 id 用 SHA-1 直接算规范字符串，没有 zlib 压缩、没有 tree/blob 分层对象。
-2. `Commit` 只有一个 `parent`（不支持 octopus merge）。
-3. 忽略规则只认根目录 `.gitignore` 的最简形式（暂不解析通配符的复杂语法）。
-4. 不支持 detached HEAD 的写操作，只读场景返回空分支名。
+1. 提交 id 用 SHA-1 直接算规范字符串；没有 zlib 压缩、没有真正的 tree 对象（`files` 字段承担了 tree 的职责）。
+2. 合并提交支持 **两条父节点**（`parents` 数组），但不支持 octopus merge（三条以上）。
+3. 合并冲突只做"检测并整体拒绝"，不写 `<<<<<<<` 冲突标记，也不提供 `merge --abort`。
+4. 忽略规则支持 `* / ** / ? / 目录结尾 / 开头锚定 / ! 取反`，但不支持 `[a-z]` 字符类。
+5. 不支持 detached HEAD 的写操作，只读场景返回空分支名。
+6. 文件重命名没有做"相似度识别"，等价于"删旧 + 加新"。

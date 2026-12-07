@@ -9,13 +9,60 @@
 
 #include <algorithm>
 #include <fstream>
+#include <iterator>
+#include <string>
+#include <system_error>
 #include <utility>
 
 #include "Exceptions.hpp"
+#include "IgnoreRules.hpp"
 #include "Logger.hpp"
 
 namespace minigit
 {
+namespace
+{
+
+/// 把文件整个读进内存（二进制模式，避免 Windows 自作主张把 \n 换成 \r\n）。
+std::string readWholeFile(const fs::path& file)
+{
+    std::ifstream input(file, std::ios::binary);
+    if (!input) {
+        throw PathError("无法读取文件: " + file.string());
+    }
+    std::string bytes{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+    if (input.bad()) {
+        throw PathError("读取文件时发生 I/O 错误: " + file.string());
+    }
+    return bytes;
+}
+
+/// 把仓库内的任意路径换算成 "相对仓库根的 '/' 分隔路径"。
+/// 绝对路径、./a/b、a\\b 三种写法都会得到同一个结果，这是索引里 path 字段的唯一格式。
+std::string relativeKey(const fs::path& repo_root, const fs::path& target)
+{
+    std::error_code error;
+
+    fs::path absolute_target = target.is_absolute() ? target : (repo_root / target);
+    absolute_target = fs::weakly_canonical(absolute_target, error);
+    if (error) {
+        throw PathError("无法解析路径 " + target.string() + "：" + error.message());
+    }
+
+    const fs::path absolute_root = fs::weakly_canonical(repo_root, error);
+    if (error) {
+        throw PathError("无法解析仓库根目录 " + repo_root.string() + "：" + error.message());
+    }
+
+    const fs::path relative = absolute_target.lexically_relative(absolute_root);
+    std::string text = relative.generic_string();
+    while (text.rfind("./", 0) == 0) {
+        text.erase(0, 2);
+    }
+    return text;
+}
+
+} // namespace
 
 std::string toString(FileStatus status)
 {
@@ -71,19 +118,101 @@ Stage::Stage(fs::path index_file) : index_file_(std::move(index_file))
 
 void Stage::add(const fs::path& repo_root, const fs::path& file)
 {
-    // TODO(A): 1) 用 repo.normalizePath 得到规范相对路径
-    //          2) 读文件内容 -> sha1Hex 得到 hash
-    //          3) 已存在则更新，否则 push_back；最后按 path 排序
-    (void)repo_root;
-    (void)file;
-    throw NotImplementedError("Stage::add 还没实现（A 同学负责，见 docs/todo.md）");
+    std::error_code error;
+
+    // ---- 第 1 步：路径校验 ----
+    // 用户可能写 ./src/main.cpp、src\main.cpp、甚至是 D:\xxx\src\main.cpp，
+    // 这里统一换算成 "src/main.cpp" 这种唯一格式，索引里只存这一种。
+    const fs::path absolute = file.is_absolute() ? file : (repo_root / file);
+    if (!fs::exists(absolute, error) || error) {
+        throw PathError("文件不存在: " + file.string());
+    }
+    if (!fs::is_regular_file(absolute, error) || error) {
+        throw PathError("只能暂存普通文件（整个目录请用 add -a）: " + file.string());
+    }
+
+    const std::string key = relativeKey(repo_root, file);
+    if (key.empty() || key.rfind("..", 0) == 0) {
+        throw PathError("路径越出了仓库根目录: " + file.string());
+    }
+    if (key.rfind(RepoLayout::kRootDir, 0) == 0) {
+        throw PathError("不能把 " + std::string(RepoLayout::kRootDir) +
+                        "/ 里的内部文件加入暂存区（那是仓库自己的数据库）");
+    }
+
+    // ---- 第 2 步：算内容指纹 ----
+    // 注意：这里算的是"文件内容的 SHA-1"，不是文件名。
+    // 所以把 a.txt 改名成 b.txt，哈希不变，底层只存一份。
+    const std::string hash = sha1Hex(readWholeFile(absolute));
+
+    // ---- 第 3 步：更新或插入 ----
+    const auto existing = std::find_if(entries_.begin(), entries_.end(),
+                                       [&key](const StageEntry& entry) { return entry.path == key; });
+    if (existing != entries_.end()) {
+        existing->hash = hash;
+        existing->status = FileStatus::Staged;
+    }
+    else {
+        entries_.push_back(StageEntry{key, hash, FileStatus::Staged});
+    }
+
+    // ---- 第 4 步：保持排序 ----
+    // 索引永远按路径升序，这样 status/commit 的输出稳定，
+    // 两个人分别 add 也不会因为顺序不同而产生"看起来不一样"的 index.json。
+    std::sort(entries_.begin(), entries_.end(),
+              [](const StageEntry& lhs, const StageEntry& rhs) { return lhs.path < rhs.path; });
+
+    Logger::debug("已暂存 " + key + " (" + hash.substr(0, 7) + ")");
 }
 
 void Stage::addAll(const fs::path& repo_root)
 {
-    // TODO(A): 递归遍历 repo_root，跳过 .minigit/ 与 .gitignore 命中的文件，逐个调用 add
-    (void)repo_root;
-    throw NotImplementedError("Stage::addAll 还没实现（A 同学负责，见 docs/todo.md）");
+    // 读取 .gitignore，并附加内建规则（.minigit/、.git/、build/ ...）
+    const IgnoreRules rules = IgnoreRules::load(repo_root);
+
+    std::error_code error;
+    fs::recursive_directory_iterator it(repo_root, fs::directory_options::skip_permission_denied,
+                                        error);
+    const fs::recursive_directory_iterator end;
+
+    std::size_t added = 0;
+    for (; it != end; it.increment(error))
+    {
+        if (error) {
+            error.clear();
+            continue; // 某个目录没权限就跳过，不要因为一个文件把整次 add 弄崩
+        }
+
+        const fs::directory_entry& entry = *it;
+        const bool is_directory = entry.is_directory(error);
+        const std::string key = relativeKey(repo_root, entry.path());
+
+        if (rules.ignored(key, is_directory))
+        {
+            // 关键优化：被忽略的目录不必再往里面走，
+            // 否则 build/ 里几万个中间文件还是会被遍历一遍。
+            if (is_directory) {
+                it.disable_recursion_pending();
+            }
+            continue;
+        }
+
+        if (is_directory) {
+            continue;
+        }
+        if (!entry.is_regular_file(error) || error) {
+            continue; // 符号链接、设备文件等一律不管
+        }
+
+        add(repo_root, entry.path());
+        ++added;
+    }
+
+    std::sort(entries_.begin(), entries_.end(),
+              [](const StageEntry& lhs, const StageEntry& rhs) { return lhs.path < rhs.path; });
+
+    Logger::debug("addAll 完成，本次处理 " + std::to_string(added) + " 个文件，索引共 " +
+                  std::to_string(entries_.size()) + " 条");
 }
 
 void Stage::remove(const fs::path& file)

@@ -136,9 +136,13 @@ endfunction()
 # 主程序和测试都链接它 —— 同一份代码只编译一次，测试也永远和主程序行为一致。
 # ---------------------------------------------------------------------------
 add_library(minigit_core STATIC
-    src/commit.cpp
-    src/stage.cpp
-    src/repository.cpp
+    src/commit.cpp          # Commit 的 JSON 与 SHA-1
+    src/stage.cpp           # 暂存区（索引）
+    src/repository.cpp      # 仓库：提交、分支、合并
+    src/object_store.cpp    # 对象库：内容寻址存储
+    src/atomic_file.cpp     # 原子写文件（RAII）
+    src/ignore_rules.cpp    # .gitignore 解析
+    src/encoding.cpp        # GBK <-> UTF-8（Windows 中文参数）
     src/logger.cpp          # Logger 是公共基础设施，测试里也要用，所以放进 core
 )
 target_include_directories(minigit_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
@@ -169,6 +173,7 @@ if(MINIGIT_BUILD_TESTS)
     add_executable(test_minigit
         tests/test_stage.cpp
         tests/test_repo.cpp
+        tests/test_a_core.cpp    # A 的核心逻辑自测（add/commit/分支/合并）
     )
     target_include_directories(test_minigit PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
     target_link_libraries(test_minigit PRIVATE minigit_core Catch2::Catch2WithMain)

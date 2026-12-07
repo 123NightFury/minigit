@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "Encoding.hpp"
 #include "Exceptions.hpp"
 #include "Logger.hpp"
 #include "Repository.hpp"
@@ -109,13 +110,15 @@ CliOptions parseArgs(int argc, char** argv)
 
     for (int i = 1; i < argc; ++i)
     {
-        const std::string argument = argv[i];
+        // Windows 传进来的参数是 GBK 编码，先转成 UTF-8 再进业务逻辑，
+        // 否则中文提交说明会让 JSON 序列化直接抛异常。
+        const std::string argument = toUtf8(argv[i]);
 
         auto takeValue = [&i, argc, argv](const char* option_name) -> std::string {
             if (i + 1 >= argc) {
                 throw UsageError(std::string(option_name) + " 后面缺少参数值");
             }
-            return argv[++i];
+            return toUtf8(argv[++i]);
         };
 
         if (argument == "-h" || argument == "--help") {
@@ -208,6 +211,13 @@ int runCli(int argc, char** argv)
             throw UsageError("commit 需要 -m \"提交说明\"");
         }
         repository.commit(options.message, options.author);
+
+        // 提交成功摘要（B 可以按自己的审美再改格式）
+        const auto head = repository.headCommit();
+        if (head.has_value()) {
+            Logger::success("[" + repository.currentBranch() + " " + head->shortId() + "] " +
+                            head->message);
+        }
         return 0;
     }
 

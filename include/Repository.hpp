@@ -8,6 +8,8 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -15,12 +17,17 @@
 #include <nlohmann/json.hpp>
 
 #include "Commit.hpp"
+#include "ObjectStore.hpp"
 
 namespace minigit
 {
 
 /// 全项目统一使用这个别名，避免有人写 std::filesystem 有人写 fs。
 namespace fs = std::filesystem;
+
+/// 一次提交对应的"文件快照"：仓库相对路径 -> 文件内容的 blob 哈希。
+/// 这就是 Git 里 "tree"（树对象）的简化版：它记录了"这一刻仓库长什么样"。
+using FileSnapshot = std::map<std::string, std::string>;
 
 /// 仓库目录布局常量。A、B 都只能通过这里拿路径，禁止硬编码 ".minigit/xxx" 字面量。
 struct RepoLayout
@@ -142,6 +149,18 @@ public:
     /// 工作区状态快照（未跟踪/已修改/已暂存），B 的 status 命令直接打印它。
     std::vector<StageEntry> status() const;
 
+    /// 所有分支名（按字典序）。
+    std::vector<std::string> listBranches() const;
+
+    /// 当前分支 HEAD 指向的提交 id；仓库还没有任何提交时返回空串。
+    std::string headCommitId() const;
+
+    /// 指定分支指向的提交 id；分支不存在或还没提交返回空串。
+    std::string branchCommitId(const std::string& branch) const;
+
+    /// 只读访问对象库（统计对象数量、B 做可视化时用）。
+    const ObjectStore& objects() const noexcept;
+
     // ---- 写操作 ----
     void add(const fs::path& file);
     void addAll();
@@ -168,7 +187,41 @@ private:
     void writeHead(const std::string& content);
     void requireInitialized(const char* action) const;
 
+    // ---- 引用（refs/heads/<分支名> 里存的就是一串提交 id）----
+    fs::path branchRefPath(const std::string& branch) const;
+    std::string readRef(const std::string& branch) const;
+    void writeRef(const std::string& branch, const std::string& commit_id);
+
+    // ---- 提交对象 ----
+    /// 读一个提交对象并还原成 Commit；对象缺失抛 ObjectNotFoundError。
+    nlohmann::json loadCommitObject(const std::string& commit_id) const;
+
+    /// 某个提交记录的完整文件快照（不存在则返回空 map）。
+    FileSnapshot snapshotOf(const std::string& commit_id) const;
+
+    /// 当前 HEAD 的文件快照（空仓库返回空 map）。
+    FileSnapshot headSnapshot() const;
+
+    /// 当前工作区的真实文件快照（受 .gitignore 约束）。
+    FileSnapshot worktreeSnapshot() const;
+
+    /// 把一个提交的父节点列出来（根提交返回空数组）。
+    std::vector<std::string> parentsOf(const std::string& commit_id) const;
+
+    /// 把快照里的文件"铺"到工作区（checkout / merge / 快进时用）。
+    void materializeSnapshot(const FileSnapshot& next, const FileSnapshot& previous);
+
+    /// 组装一个提交对象的 JSON（对象格式见 docs/contract.md）。
+    static nlohmann::json makeCommitObject(const Commit& commit,
+                                           const std::vector<std::string>& parents,
+                                           const FileSnapshot& files);
+
+    /// 校验分支名是否合法，不合法抛 RepositoryError。
+    static void validateBranchName(const std::string& name);
+
     fs::path root_;
+    /// 对象库用 unique_ptr 独占持有：Repository 析构时自动释放，杜绝内存泄漏。
+    std::unique_ptr<ObjectStore> objects_;
     Stage stage_;
 };
 
