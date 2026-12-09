@@ -20,27 +20,23 @@ using minigit::StageEntry;
 using minigit::statusFromString;
 using minigit::toString;
 
-namespace
-{
+namespace {
 
 /// 索引文件的 JSON 长这样（字段名就是契约，改名字必须两边一起改）：
 /// { "version": 1, "entries": [ { "path": "a.txt", "hash": "…", "status": "staged" } ] }
-nlohmann::json sampleIndex()
-{
+nlohmann::json sampleIndex() {
     return nlohmann::json{
         {"version", 1},
-        {"entries",
-         nlohmann::json::array({
-             {{"path", "src/main.cpp"}, {"hash", "1111"}, {"status", "staged"}},
-             {{"path", "a.txt"}, {"hash", "2222"}, {"status", "modified"}},
-         })},
+        {"entries", nlohmann::json::array({
+                        {{"path", "src/main.cpp"}, {"hash", "1111"}, {"status", "staged"}},
+                        {{"path", "a.txt"}, {"hash", "2222"}, {"status", "modified"}},
+                    })},
     };
 }
 
-} // namespace
+}  // namespace
 
-TEST_CASE("状态枚举与 JSON 字符串双向映射", "[stage]")
-{
+TEST_CASE("状态枚举与 JSON 字符串双向映射", "[stage]") {
     REQUIRE(toString(FileStatus::Untracked) == "untracked");
     REQUIRE(toString(FileStatus::Staged) == "staged");
     REQUIRE(toString(FileStatus::Modified) == "modified");
@@ -54,8 +50,7 @@ TEST_CASE("状态枚举与 JSON 字符串双向映射", "[stage]")
     REQUIRE_THROWS_AS(statusFromString("whatever"), minigit::ParseError);
 }
 
-TEST_CASE("索引反序列化后按路径升序排列", "[stage]")
-{
+TEST_CASE("索引反序列化后按路径升序排列", "[stage]") {
     const Stage stage = Stage::fromJson(sampleIndex(), std::filesystem::path("index.json"));
 
     REQUIRE(stage.entries().size() == 2);
@@ -70,8 +65,7 @@ TEST_CASE("索引反序列化后按路径升序排列", "[stage]")
     REQUIRE(found->status == FileStatus::Staged);
 }
 
-TEST_CASE("索引 JSON 往返不丢字段", "[stage]")
-{
+TEST_CASE("索引 JSON 往返不丢字段", "[stage]") {
     const Stage first = Stage::fromJson(sampleIndex(), std::filesystem::path("index.json"));
     const nlohmann::json dumped = first.toJson();
 
@@ -83,8 +77,7 @@ TEST_CASE("索引 JSON 往返不丢字段", "[stage]")
     REQUIRE(second.entries() == first.entries());
 }
 
-TEST_CASE("索引可以落盘并重新读回", "[stage]")
-{
+TEST_CASE("索引可以落盘并重新读回", "[stage]") {
     minigit_test::TempDir temp;
     const auto index_file = temp.path() / ".minigit" / "index.json";
 
@@ -98,8 +91,7 @@ TEST_CASE("索引可以落盘并重新读回", "[stage]")
     REQUIRE(reloaded.entries()[1].path == "src/main.cpp");
 }
 
-TEST_CASE("索引文件不存在时视为空索引", "[stage]")
-{
+TEST_CASE("索引文件不存在时视为空索引", "[stage]") {
     minigit_test::TempDir temp;
     Stage stage(temp.path() / ".minigit" / "index.json");
 
@@ -107,21 +99,17 @@ TEST_CASE("索引文件不存在时视为空索引", "[stage]")
     REQUIRE(stage.entries().empty());
 }
 
-TEST_CASE("非法索引内容抛 ParseError", "[stage][error]")
-{
-    SECTION("版本号不支持")
-    {
+TEST_CASE("非法索引内容抛 ParseError", "[stage][error]") {
+    SECTION("版本号不支持") {
         auto bad = sampleIndex();
         bad["version"] = 999;
         REQUIRE_THROWS_AS(Stage::fromJson(bad, "index.json"), minigit::ParseError);
     }
-    SECTION("缺少 entries 字段")
-    {
+    SECTION("缺少 entries 字段") {
         nlohmann::json bad{{"version", 1}};
         REQUIRE_THROWS_AS(Stage::fromJson(bad, "index.json"), minigit::ParseError);
     }
-    SECTION("entries 不是数组")
-    {
+    SECTION("entries 不是数组") {
         nlohmann::json bad{{"version", 1}, {"entries", "oops"}};
         REQUIRE_THROWS_AS(Stage::fromJson(bad, "index.json"), minigit::ParseError);
     }

@@ -15,22 +15,8 @@ AccessModifierOffset: -4
 # 行宽，超了就换行
 ColumnLimit: 100
 
-# 括号换行风格：类、结构体、函数的花括号另起一行；if/for/while 保持同行
-BreakBeforeBraces: Custom
-BraceWrapping:
-  AfterClass: true
-  AfterStruct: true
-  AfterEnum: true
-  AfterUnion: true
-  AfterFunction: true
-  AfterNamespace: false
-  AfterControlStatement: Never
-  BeforeElse: false
-  BeforeCatch: false
-  BeforeLambdaBody: false
-  SplitEmptyFunction: false
-  SplitEmptyRecord: false
-  SplitEmptyNamespace: false
+# 括号风格：左括号紧跟语句（K&R）。函数、类、if/for 全部统一，代码更紧凑
+BreakBeforeBraces: Attach
 
 # 指针/引用符号贴类型：int* p; const std::string& s;
 PointerAlignment: Left
@@ -69,4 +55,3 @@ ConstructorInitializerIndentWidth: 4
 Cpp11BracedListStyle: true
 SpaceAfterCStyleCast: false
 SpaceInEmptyBlock: false
-Standard: c++20

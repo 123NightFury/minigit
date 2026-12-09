@@ -8,26 +8,17 @@
 
 #include <string>
 
-namespace minigit
-{
+namespace minigit {
 
 /// 日志级别：低于当前级别的输出被丢弃。
-enum class LogLevel
-{
-    Debug = 0,
-    Info = 1,
-    Warn = 2,
-    Error = 3,
-    Silent = 4
-};
+enum class LogLevel { Debug = 0, Info = 1, Warn = 2, Error = 3, Silent = 4 };
 
 /// 终端输出统一入口。
 ///
 /// 【契约】CLI 层禁止直接 std::cout / std::printf，一律走 Logger：
 ///  - 好处 1：以后要加"输出到文件"或"关掉颜色"，只改这一个文件；
 ///  - 好处 2：错误一律写 stderr，`./minigit status > out.txt` 不会把错误也重定向走。
-class Logger
-{
+class Logger {
 public:
     static void setLevel(LogLevel level);
     static LogLevel level();
@@ -56,4 +47,4 @@ public:
     static std::string dim(const std::string& text);
 };
 
-} // namespace minigit
+}  // namespace minigit

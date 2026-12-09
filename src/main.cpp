@@ -20,58 +20,42 @@
 #include "Exceptions.hpp"
 #include "Logger.hpp"
 
-namespace
-{
+namespace {
 
 /// Windows 控制台默认是 GBK(936)，源码里的中文会变乱码；这里切到 UTF-8。
-void setupConsole()
-{
+void setupConsole() {
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
 #endif
 }
 
-} // namespace
+}  // namespace
 
-int main(int argc, char** argv)
-{
+int main(int argc, char** argv) {
     setupConsole();
 
-    try
-    {
+    try {
         return minigit::runCli(argc, argv);
-    }
-    catch (const minigit::UsageError& error)
-    {
+    } catch (const minigit::UsageError& error) {
         minigit::Logger::error(error.what());
         minigit::Logger::plain(std::string("\n") + minigit::helpText());
         return 2;
-    }
-    catch (const minigit::MergeConflictError& error)
-    {
+    } catch (const minigit::MergeConflictError& error) {
         minigit::Logger::error(error.what());
         minigit::Logger::warn("存在合并冲突，请手动修改冲突文件后重新 add + commit");
         return 1;
-    }
-    catch (const minigit::NotImplementedError& error)
-    {
+    } catch (const minigit::NotImplementedError& error) {
         minigit::Logger::error(error.what());
         minigit::Logger::warn("这是骨架阶段的正常提示：该函数还没写实现");
         return 1;
-    }
-    catch (const minigit::MiniGitError& error)
-    {
+    } catch (const minigit::MiniGitError& error) {
         minigit::Logger::error(std::string(error.what()) + " [" + error.code() + "]");
         return 1;
-    }
-    catch (const std::exception& error)
-    {
+    } catch (const std::exception& error) {
         minigit::Logger::error(std::string("未预期的错误: ") + error.what());
         return 1;
-    }
-    catch (...)
-    {
+    } catch (...) {
         minigit::Logger::error("未知异常，程序终止");
         return 1;
     }

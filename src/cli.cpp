@@ -16,16 +16,12 @@
 #include "Logger.hpp"
 #include "Repository.hpp"
 
-namespace minigit
-{
-namespace
-{
+namespace minigit {
+namespace {
 
 /// 状态字母：与 git status 的两列语义保持一致的简化版（单列）。
-std::string statusMark(FileStatus status)
-{
-    switch (status)
-    {
+std::string statusMark(FileStatus status) {
+    switch (status) {
     case FileStatus::Untracked:
         return Logger::red("??");
     case FileStatus::Staged:
@@ -40,37 +36,32 @@ std::string statusMark(FileStatus status)
     return "??";
 }
 
-void printStatusEntries(const std::vector<StageEntry>& entries)
-{
-    if (entries.empty())
-    {
+void printStatusEntries(const std::vector<StageEntry>& entries) {
+    if (entries.empty()) {
         Logger::success("工作区干净，没有需要提交的改动");
         return;
     }
-    Logger::plain(Logger::bold("状态") + "  " + Logger::dim("(A 新增 / M 修改 / D 删除 / ?? 未跟踪)"));
+    Logger::plain(Logger::bold("状态") + "  " +
+                  Logger::dim("(A 新增 / M 修改 / D 删除 / ?? 未跟踪)"));
     for (const StageEntry& entry : entries) {
         Logger::plain("  " + statusMark(entry.status) + " " + entry.path);
     }
 }
 
-void printCommits(const std::vector<Commit>& commits)
-{
-    if (commits.empty())
-    {
+void printCommits(const std::vector<Commit>& commits) {
+    if (commits.empty()) {
         Logger::info("还没有任何提交");
         return;
     }
-    for (const Commit& commit : commits)
-    {
+    for (const Commit& commit : commits) {
         Logger::plain(Logger::cyan(commit.shortId()) + "  " + Logger::dim(commit.branch) + "  " +
                       commit.message);
     }
 }
 
-} // namespace
+}  // namespace
 
-std::string helpText()
-{
+std::string helpText() {
     return R"(minigit - 一个用 C++20 写的迷你 Git（课程大作业）
 
 用法:
@@ -103,13 +94,11 @@ std::string helpText()
 )";
 }
 
-CliOptions parseArgs(int argc, char** argv)
-{
+CliOptions parseArgs(int argc, char** argv) {
     CliOptions options;
     options.author = "unknown";
 
-    for (int i = 1; i < argc; ++i)
-    {
+    for (int i = 1; i < argc; ++i) {
         // Windows 传进来的参数是 GBK 编码，先转成 UTF-8 再进业务逻辑，
         // 否则中文提交说明会让 JSON 序列化直接抛异常。
         const std::string argument = toUtf8(argv[i]);
@@ -123,29 +112,21 @@ CliOptions parseArgs(int argc, char** argv)
 
         if (argument == "-h" || argument == "--help") {
             options.help = true;
-        }
-        else if (argument == "-a" || argument == "--all") {
+        } else if (argument == "-a" || argument == "--all") {
             options.all = true;
-        }
-        else if (argument == "-v" || argument == "--verbose") {
+        } else if (argument == "-v" || argument == "--verbose") {
             options.verbose = true;
-        }
-        else if (argument == "-m" || argument == "--message") {
+        } else if (argument == "-m" || argument == "--message") {
             options.message = takeValue("-m/--message");
-        }
-        else if (argument == "--author") {
+        } else if (argument == "--author") {
             options.author = takeValue("--author");
-        }
-        else if (argument == "--version") {
+        } else if (argument == "--version") {
             options.command = "version";
-        }
-        else if (argument.size() > 1 && argument[0] == '-') {
+        } else if (argument.size() > 1 && argument[0] == '-') {
             throw UsageError("未知选项: " + argument);
-        }
-        else if (options.command.empty()) {
+        } else if (options.command.empty()) {
             options.command = argument;
-        }
-        else {
+        } else {
             options.args.push_back(argument);
         }
     }
@@ -153,44 +134,37 @@ CliOptions parseArgs(int argc, char** argv)
     return options;
 }
 
-int runCli(int argc, char** argv)
-{
+int runCli(int argc, char** argv) {
     const CliOptions options = parseArgs(argc, argv);
 
     if (options.verbose) {
         Logger::setLevel(LogLevel::Debug);
     }
 
-    if (options.help || options.command == "help" || options.command.empty())
-    {
+    if (options.help || options.command == "help" || options.command.empty()) {
         Logger::plain(helpText());
         return 0;
     }
 
-    if (options.command == "version" || options.command == "--version")
-    {
+    if (options.command == "version" || options.command == "--version") {
         Logger::plain("minigit 0.1.0");
         return 0;
     }
 
     Repository repository;
 
-    if (options.command == "init")
-    {
+    if (options.command == "init") {
         repository.init();
         return 0;
     }
 
-    if (options.command == "status")
-    {
+    if (options.command == "status") {
         printStatusEntries(repository.status());
         return 0;
     }
 
-    if (options.command == "add")
-    {
-        if (options.all)
-        {
+    if (options.command == "add") {
+        if (options.all) {
             repository.addAll();
             Logger::success("已把所有改动加入暂存区");
             return 0;
@@ -205,8 +179,7 @@ int runCli(int argc, char** argv)
         return 0;
     }
 
-    if (options.command == "commit")
-    {
+    if (options.command == "commit") {
         if (options.message.empty()) {
             throw UsageError("commit 需要 -m \"提交说明\"");
         }
@@ -221,24 +194,22 @@ int runCli(int argc, char** argv)
         return 0;
     }
 
-    if (options.command == "log")
-    {
+    if (options.command == "log") {
         printCommits(repository.log());
         return 0;
     }
 
-    if (options.command == "branch")
-    {
+    if (options.command == "branch") {
         if (options.args.empty()) {
-            throw UsageError("用法: minigit branch <分支名>（列出分支的功能待 A 补 Repository::listBranches）");
+            throw UsageError(
+                "用法: minigit branch <分支名>（列出分支的功能待 A 补 Repository::listBranches）");
         }
         repository.createBranch(options.args.front());
         Logger::success("已创建分支: " + options.args.front());
         return 0;
     }
 
-    if (options.command == "checkout")
-    {
+    if (options.command == "checkout") {
         if (options.args.empty()) {
             throw UsageError("用法: minigit checkout <分支名>");
         }
@@ -247,8 +218,7 @@ int runCli(int argc, char** argv)
         return 0;
     }
 
-    if (options.command == "merge")
-    {
+    if (options.command == "merge") {
         if (options.args.empty()) {
             throw UsageError("用法: minigit merge <分支名>");
         }
@@ -260,4 +230,4 @@ int runCli(int argc, char** argv)
     throw UsageError("未知命令: " + options.command);
 }
 
-} // namespace minigit
+}  // namespace minigit

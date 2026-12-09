@@ -19,11 +19,9 @@
 using minigit::Commit;
 using minigit::Repository;
 
-namespace
-{
+namespace {
 
-Commit makeSampleCommit()
-{
+Commit makeSampleCommit() {
     Commit commit;
     commit.parent = "";
     commit.branch = "main";
@@ -34,17 +32,15 @@ Commit makeSampleCommit()
     return commit;
 }
 
-} // namespace
+}  // namespace
 
 // 骨架联调用：只要能跑通就说明 Catch2 + CMake + 编译器链路全通
-TEST_CASE("Dummy Test")
-{
+TEST_CASE("Dummy Test") {
     REQUIRE(true);
 }
 
-TEST_CASE("init 会建出完整的仓库骨架", "[repo]")
-{
-    minigit::Logger::setLevel(minigit::LogLevel::Silent); // 测试输出保持干净
+TEST_CASE("init 会建出完整的仓库骨架", "[repo]") {
+    minigit::Logger::setLevel(minigit::LogLevel::Silent);  // 测试输出保持干净
 
     minigit_test::TempDir temp;
     Repository repo(temp.path());
@@ -65,8 +61,7 @@ TEST_CASE("init 会建出完整的仓库骨架", "[repo]")
     minigit::Logger::setLevel(minigit::LogLevel::Info);
 }
 
-TEST_CASE("重复 init 抛 RepositoryError", "[repo][error]")
-{
+TEST_CASE("重复 init 抛 RepositoryError", "[repo][error]") {
     minigit::Logger::setLevel(minigit::LogLevel::Silent);
     minigit_test::TempDir temp;
     Repository repo(temp.path());
@@ -76,8 +71,7 @@ TEST_CASE("重复 init 抛 RepositoryError", "[repo][error]")
     minigit::Logger::setLevel(minigit::LogLevel::Info);
 }
 
-TEST_CASE("路径规范化挡住越界路径", "[repo][error]")
-{
+TEST_CASE("路径规范化挡住越界路径", "[repo][error]") {
     minigit_test::TempDir temp;
     Repository repo(temp.path());
 
@@ -90,8 +84,7 @@ TEST_CASE("路径规范化挡住越界路径", "[repo][error]")
     REQUIRE_THROWS_AS(repo.normalizePath("."), minigit::PathError);
 }
 
-TEST_CASE("Commit 的 JSON 契约字段齐全", "[commit][json]")
-{
+TEST_CASE("Commit 的 JSON 契约字段齐全", "[commit][json]") {
     const Commit commit = makeSampleCommit();
 
     nlohmann::json json = commit;
@@ -108,8 +101,7 @@ TEST_CASE("Commit 的 JSON 契约字段齐全", "[commit][json]")
     REQUIRE(back.shortId().size() == 7);
 }
 
-TEST_CASE("相同内容生成相同 id，改动任一字段 id 就变", "[commit]")
-{
+TEST_CASE("相同内容生成相同 id，改动任一字段 id 就变", "[commit]") {
     const Commit base = makeSampleCommit();
     REQUIRE(base.id.size() == 40);
     REQUIRE(minigit::makeCommitId(base) == base.id);
@@ -119,8 +111,7 @@ TEST_CASE("相同内容生成相同 id，改动任一字段 id 就变", "[commit
     REQUIRE(minigit::makeCommitId(changed) != base.id);
 }
 
-TEST_CASE("非法 Commit 会在序列化校验时被拦下", "[commit][error]")
-{
+TEST_CASE("非法 Commit 会在序列化校验时被拦下", "[commit][error]") {
     Commit commit = makeSampleCommit();
 
     commit.id = "not-a-hash";

@@ -1,7 +1,6 @@
 // ==========================================
-// [AI-Generated Code]
-// 生成工具：Claude (WorkBuddy)
-// 功能描述：A 层核心逻辑的自测：原子写、忽略规则、对象库、暂存区、提交、分支、三方合并
+// [AI-Generated Code] 生成工具：Claude (WorkBuddy)
+// 功能描述：A 层核心逻辑的自测：原子写、忽略规则、对象库、暂存区、提交、分支、三方合并 ｜
 // 人工修改：待补充（B 同学可以在此基础上继续加用例）
 // ==========================================
 
@@ -27,44 +26,33 @@ using minigit::IgnoreRules;
 using minigit::ObjectStore;
 using minigit::Repository;
 
-namespace
-{
+namespace {
 
 /// 往文件里写一段文本（测试里用得最多的一句话）。
-void writeFile(const std::filesystem::path& file, const std::string& content)
-{
+void writeFile(const std::filesystem::path& file, const std::string& content) {
     std::filesystem::create_directories(file.parent_path());
     std::ofstream output(file, std::ios::binary | std::ios::trunc);
     output << content;
 }
 
-std::string readFile(const std::filesystem::path& file)
-{
+std::string readFile(const std::filesystem::path& file) {
     std::ifstream input(file, std::ios::binary);
     return std::string{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
 }
 
 /// 让测试输出保持干净（Logger 默认会打印 info）。
-struct QuietLog
-{
-    QuietLog()
-    {
-        minigit::Logger::setLevel(minigit::LogLevel::Silent);
-    }
-    ~QuietLog()
-    {
-        minigit::Logger::setLevel(minigit::LogLevel::Info);
-    }
+struct QuietLog {
+    QuietLog() { minigit::Logger::setLevel(minigit::LogLevel::Silent); }
+    ~QuietLog() { minigit::Logger::setLevel(minigit::LogLevel::Info); }
 };
 
-} // namespace
+}  // namespace
 
 // ============================================================================
 // 1. AtomicFile
 // ============================================================================
 
-TEST_CASE("AtomicFile 写完才生效，且不留临时文件", "[a][atomic]")
-{
+TEST_CASE("AtomicFile 写完才生效，且不留临时文件", "[a][atomic]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
     const auto target = temp.path() / "a.json";
@@ -81,8 +69,7 @@ TEST_CASE("AtomicFile 写完才生效，且不留临时文件", "[a][atomic]")
     REQUIRE_FALSE(std::filesystem::exists(temp.path() / "a.json.tmp"));
 }
 
-TEST_CASE("AtomicFile 没 commit 就析构会自动回滚", "[a][atomic]")
-{
+TEST_CASE("AtomicFile 没 commit 就析构会自动回滚", "[a][atomic]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
     const auto target = temp.path() / "b.json";
@@ -95,16 +82,15 @@ TEST_CASE("AtomicFile 没 commit 就析构会自动回滚", "[a][atomic]")
         // 故意不调用 commit() —— 模拟中途抛异常/提前 return
     }
 
-    REQUIRE(readFile(target) == "old");                                 // 原文件没被破坏
-    REQUIRE_FALSE(std::filesystem::exists(temp.path() / "b.json.tmp")); // 临时文件被清理
+    REQUIRE(readFile(target) == "old");                                  // 原文件没被破坏
+    REQUIRE_FALSE(std::filesystem::exists(temp.path() / "b.json.tmp"));  // 临时文件被清理
 }
 
 // ============================================================================
 // 2. IgnoreRules
 // ============================================================================
 
-TEST_CASE("忽略规则支持目录、通配符、锚定与取反", "[a][ignore]")
-{
+TEST_CASE("忽略规则支持目录、通配符、锚定与取反", "[a][ignore]") {
     IgnoreRules rules = IgnoreRules::builtin();
     rules.addPattern("*.log");
     rules.addPattern("/dist");
@@ -118,8 +104,8 @@ TEST_CASE("忽略规则支持目录、通配符、锚定与取反", "[a][ignore]
     REQUIRE(rules.ignored("src/node_modules/a/b.js", false));
     REQUIRE(rules.ignored("node_modules", true));
 
-    REQUIRE_FALSE(rules.ignored("keep.log", false));      // ! 取反优先生效
-    REQUIRE_FALSE(rules.ignored("src/dist/bundle.js", false)); // /dist 只锚定仓库根
+    REQUIRE_FALSE(rules.ignored("keep.log", false));            // ! 取反优先生效
+    REQUIRE_FALSE(rules.ignored("src/dist/bundle.js", false));  // /dist 只锚定仓库根
     REQUIRE_FALSE(rules.ignored("src/main.cpp", false));
 }
 
@@ -127,8 +113,7 @@ TEST_CASE("忽略规则支持目录、通配符、锚定与取反", "[a][ignore]
 // 3. ObjectStore
 // ============================================================================
 
-TEST_CASE("相同内容只占一份对象，哈希落在两级目录", "[a][object]")
-{
+TEST_CASE("相同内容只占一份对象，哈希落在两级目录", "[a][object]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
 
@@ -139,15 +124,14 @@ TEST_CASE("相同内容只占一份对象，哈希落在两级目录", "[a][obje
     REQUIRE(first == second);
     REQUIRE(first.size() == 40);
     REQUIRE(store.exists(first));
-    REQUIRE(store.count() == 1); // 内容寻址 = 自动去重
+    REQUIRE(store.count() == 1);  // 内容寻址 = 自动去重
 
     const auto path = store.pathFor(first);
     REQUIRE(path.parent_path().filename().string() == first.substr(0, 2));
     REQUIRE(path.filename().string() == first.substr(2));
 }
 
-TEST_CASE("二进制内容（非 UTF-8）也能存进去并原样还原", "[a][object]")
-{
+TEST_CASE("二进制内容（非 UTF-8）也能存进去并原样还原", "[a][object]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
 
@@ -173,8 +157,7 @@ TEST_CASE("二进制内容（非 UTF-8）也能存进去并原样还原", "[a][o
 // 4. Stage
 // ============================================================================
 
-TEST_CASE("add 会算出内容哈希并按路径排序", "[a][stage]")
-{
+TEST_CASE("add 会算出内容哈希并按路径排序", "[a][stage]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
     const auto root = temp.path();
@@ -187,13 +170,12 @@ TEST_CASE("add 会算出内容哈希并按路径排序", "[a][stage]")
     stage.add(root, "a.txt");
 
     REQUIRE(stage.entries().size() == 2);
-    REQUIRE(stage.entries()[0].path == "a.txt");     // 排序：a 在前
+    REQUIRE(stage.entries()[0].path == "a.txt");  // 排序：a 在前
     REQUIRE(stage.entries()[1].path == "src/b.cpp");
     REQUIRE(stage.entries()[0].hash == minigit::sha1Hex("hello"));
 }
 
-TEST_CASE("add 拒绝不存在的文件和仓库内部文件", "[a][stage][error]")
-{
+TEST_CASE("add 拒绝不存在的文件和仓库内部文件", "[a][stage][error]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
     const auto root = temp.path();
@@ -210,8 +192,7 @@ TEST_CASE("add 拒绝不存在的文件和仓库内部文件", "[a][stage][error
 // 5. 全链路：add -> status -> commit
 // ============================================================================
 
-TEST_CASE("完整链路：未跟踪 -> 已暂存 -> 提交后干净", "[a][flow]")
-{
+TEST_CASE("完整链路：未跟踪 -> 已暂存 -> 提交后干净", "[a][flow]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
     const auto root = temp.path();
@@ -232,16 +213,15 @@ TEST_CASE("完整链路：未跟踪 -> 已暂存 -> 提交后干净", "[a][flow]
 
     repo.commit("first commit", "A同学");
 
-    REQUIRE(repo.status().empty());            // 提交后工作区干净
-    REQUIRE(repo.headCommitId().size() == 40); // 分支指向一个真实的提交 id
+    REQUIRE(repo.status().empty());             // 提交后工作区干净
+    REQUIRE(repo.headCommitId().size() == 40);  // 分支指向一个真实的提交 id
     REQUIRE(repo.log().size() == 1);
     REQUIRE(repo.log()[0].message == "first commit");
     REQUIRE(repo.log()[0].author == "A同学");
     REQUIRE(repo.log()[0].isRoot());
 }
 
-TEST_CASE("改动与删除会被 status 识别", "[a][flow]")
-{
+TEST_CASE("改动与删除会被 status 识别", "[a][flow]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
     const auto root = temp.path();
@@ -273,8 +253,7 @@ TEST_CASE("改动与删除会被 status 识别", "[a][flow]")
     REQUIRE(saw_deleted);
 }
 
-TEST_CASE("addAll 会跳过 build 与 .minigit", "[a][flow]")
-{
+TEST_CASE("addAll 会跳过 build 与 .minigit", "[a][flow]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
     const auto root = temp.path();
@@ -287,8 +266,7 @@ TEST_CASE("addAll 会跳过 build 与 .minigit", "[a][flow]")
     writeFile(root / ".minigit" / "junk.txt", "x");
 
     repo.addAll();
-    for (const auto& entry : repo.stage().entries())
-    {
+    for (const auto& entry : repo.stage().entries()) {
         REQUIRE(entry.path.rfind("build/", 0) != 0);
         REQUIRE(entry.path.rfind(".minigit/", 0) != 0);
     }
@@ -299,8 +277,7 @@ TEST_CASE("addAll 会跳过 build 与 .minigit", "[a][flow]")
 // 6. 提交链与 log
 // ============================================================================
 
-TEST_CASE("多次提交形成父子链，log 从新到旧", "[a][commit]")
-{
+TEST_CASE("多次提交形成父子链，log 从新到旧", "[a][commit]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
     const auto root = temp.path();
@@ -318,16 +295,15 @@ TEST_CASE("多次提交形成父子链，log 从新到旧", "[a][commit]")
 
     const auto commits = repo.log();
     REQUIRE(commits.size() == 2);
-    REQUIRE(commits[0].message == "c2");   // 新的在前
+    REQUIRE(commits[0].message == "c2");  // 新的在前
     REQUIRE(commits[1].message == "c1");
-    REQUIRE(commits[0].parent == commits[1].id); // 链起来了
+    REQUIRE(commits[0].parent == commits[1].id);  // 链起来了
 
     // limit 生效
     REQUIRE(repo.log(1).size() == 1);
 }
 
-TEST_CASE("空暂存区提交会被拒绝", "[a][commit][error]")
-{
+TEST_CASE("空暂存区提交会被拒绝", "[a][commit][error]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
 
@@ -342,8 +318,7 @@ TEST_CASE("空暂存区提交会被拒绝", "[a][commit][error]")
 // 7. 分支与切换
 // ============================================================================
 
-TEST_CASE("切换分支会把工作区还原成该分支的内容", "[a][branch]")
-{
+TEST_CASE("切换分支会把工作区还原成该分支的内容", "[a][branch]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
     const auto root = temp.path();
@@ -369,12 +344,11 @@ TEST_CASE("切换分支会把工作区还原成该分支的内容", "[a][branch]
 
     repo.checkout("main");
     REQUIRE(repo.currentBranch() == "main");
-    REQUIRE_FALSE(std::filesystem::exists(root / "only-dev.txt")); // dev 独有的文件被收走
+    REQUIRE_FALSE(std::filesystem::exists(root / "only-dev.txt"));  // dev 独有的文件被收走
     REQUIRE(readFile(root / "a.txt") == "main-version");
 }
 
-TEST_CASE("工作区脏的时候拒绝切换分支", "[a][branch][error]")
-{
+TEST_CASE("工作区脏的时候拒绝切换分支", "[a][branch][error]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
     const auto root = temp.path();
@@ -390,7 +364,7 @@ TEST_CASE("工作区脏的时候拒绝切换分支", "[a][branch][error]")
 
     REQUIRE_THROWS_AS(repo.checkout("dev"), minigit::RepositoryError);
     REQUIRE_THROWS_AS(repo.checkout("不存在"), minigit::RepositoryError);
-    REQUIRE_THROWS_AS(repo.createBranch("dev"), minigit::RepositoryError); // 重名
+    REQUIRE_THROWS_AS(repo.createBranch("dev"), minigit::RepositoryError);  // 重名
     REQUIRE_THROWS_AS(repo.createBranch("bad name"), minigit::RepositoryError);
 }
 
@@ -398,8 +372,7 @@ TEST_CASE("工作区脏的时候拒绝切换分支", "[a][branch][error]")
 // 8. 合并
 // ============================================================================
 
-TEST_CASE("无冲突的三方合并会生成两条父节点的合并提交", "[a][merge]")
-{
+TEST_CASE("无冲突的三方合并会生成两条父节点的合并提交", "[a][merge]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
     const auto root = temp.path();
@@ -432,7 +405,7 @@ TEST_CASE("无冲突的三方合并会生成两条父节点的合并提交", "[a
     REQUIRE(repo.status().empty());
 
     const auto commits = repo.log();
-    REQUIRE(commits.size() == 4); // base + dev work + main work + merge
+    REQUIRE(commits.size() == 4);  // base + dev work + main work + merge
     bool has_merge = false;
     for (const auto& commit : commits) {
         if (commit.message.find("Merge branch") != std::string::npos) {
@@ -443,8 +416,7 @@ TEST_CASE("无冲突的三方合并会生成两条父节点的合并提交", "[a
     REQUIRE(has_merge);
 }
 
-TEST_CASE("同一文件被两边改成不同内容时抛合并冲突", "[a][merge][error]")
-{
+TEST_CASE("同一文件被两边改成不同内容时抛合并冲突", "[a][merge][error]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
     const auto root = temp.path();
@@ -473,8 +445,7 @@ TEST_CASE("同一文件被两边改成不同内容时抛合并冲突", "[a][merg
     REQUIRE(readFile(root / "conflict.txt") == "main version");
 }
 
-TEST_CASE("已经是祖先的分支合并时什么也不做", "[a][merge]")
-{
+TEST_CASE("已经是祖先的分支合并时什么也不做", "[a][merge]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
     const auto root = temp.path();
@@ -492,7 +463,7 @@ TEST_CASE("已经是祖先的分支合并时什么也不做", "[a][merge]")
     repo.commit("c2");
 
     const auto before = repo.log().size();
-    repo.merge("old"); // old 指向 c1，是当前分支的祖先
+    repo.merge("old");  // old 指向 c1，是当前分支的祖先
     REQUIRE(repo.log().size() == before);
 }
 
@@ -500,8 +471,7 @@ TEST_CASE("已经是祖先的分支合并时什么也不做", "[a][merge]")
 // 9. 未初始化保护
 // ============================================================================
 
-TEST_CASE("没 init 就调用业务命令会抛 RepositoryError", "[a][error]")
-{
+TEST_CASE("没 init 就调用业务命令会抛 RepositoryError", "[a][error]") {
     QuietLog quiet;
     minigit_test::TempDir temp;
 

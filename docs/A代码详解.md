@@ -248,14 +248,13 @@ JSON 字符串必须是**合法 UTF-8**。如果你存一个 `.exe` 或图片，
 - 是 → `encoding: "utf-8"`，原文存
 - 不是 → `encoding: "hex"`，转成十六进制存（体积翻倍，但绝对安全）
 
-`isValidUtf8()` 那 40 行就是在逐字节检查 UTF-8 的编码规则
+`isValidUtf8()` 那三十多行就是在逐字节检查 UTF-8 的编码规则
 （首字节告诉你有几个后续字节，后续字节必须以 `10` 开头）。
 
-#### `storeJson` / `storeAt` —— 存提交对象
+#### `storeAt` —— 用指定哈希存提交对象
 
-- `storeJson`：哈希由内容算出来
-- `storeAt`：**用调用方指定的哈希存**。提交对象的 id 是由 `makeCommitId()` 算的，
-  必须让"文件名 = 提交 id"，所以用这个。
+`storeBytes` 的哈希由内容算出来；而提交对象的文件名**必须等于提交 id**（否则 `refs` 指向的 id 找不到文件）。
+所以提交用 `storeAt(commit.id, json)`：哈希由 `makeCommitId()` 决定，对象库只负责落盘。
 
 #### `readBlobBytes` / `restoreBlob` —— 把内容还原成文件
 

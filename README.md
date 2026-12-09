@@ -33,7 +33,7 @@ minigit/
 │   └── todo.md           # ★ A/B 分工待办清单
 ├── CMakeLists.txt        # 三目标：minigit_core / minigit / test_minigit
 ├── CONTRIBUTING.md       # ★ 协作规范、分支流程、AI 代码标注模板
-├── .clang-format         # 统一格式（4 空格缩进、函数括号换行）
+├── .clang-format         # 统一格式（4 空格缩进、括号紧跟语句、行宽 100）
 └── .gitignore
 ```
 

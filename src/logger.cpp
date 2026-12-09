@@ -11,10 +11,8 @@
 #include <iostream>
 #include <string>
 
-namespace minigit
-{
-namespace
-{
+namespace minigit {
+namespace {
 
 const char* kReset = "\033[0m";
 const char* kRed = "\033[31m";
@@ -25,136 +23,115 @@ const char* kBold = "\033[1m";
 const char* kDim = "\033[2m";
 
 /// 环境变量里出现了（哪怕值是 "0"）就视为要求关闭颜色，遵循 NO_COLOR 约定。
-bool colorDisabledByEnv()
-{
+bool colorDisabledByEnv() {
     const char* no_color = std::getenv("NO_COLOR");
     const char* minigit_no_color = std::getenv("MINIGIT_NO_COLOR");
     return no_color != nullptr || minigit_no_color != nullptr;
 }
 
-LogLevel& levelStorage()
-{
+LogLevel& levelStorage() {
     static LogLevel level = LogLevel::Info;
     return level;
 }
 
-bool& colorStorage()
-{
+bool& colorStorage() {
     static bool enabled = !colorDisabledByEnv();
     return enabled;
 }
 
-std::string wrap(const char* code, const std::string& text)
-{
+std::string wrap(const char* code, const std::string& text) {
     if (!colorStorage()) {
         return text;
     }
     return std::string(code) + text + kReset;
 }
 
-void emit(std::ostream& stream, const std::string& prefix, const std::string& text)
-{
+void emit(std::ostream& stream, const std::string& prefix, const std::string& text) {
     stream << prefix << text << '\n';
 }
 
-} // namespace
+}  // namespace
 
-void Logger::setLevel(LogLevel level)
-{
+void Logger::setLevel(LogLevel level) {
     levelStorage() = level;
 }
 
-LogLevel Logger::level()
-{
+LogLevel Logger::level() {
     return levelStorage();
 }
 
-void Logger::setColorEnabled(bool enabled)
-{
+void Logger::setColorEnabled(bool enabled) {
     colorStorage() = enabled;
 }
 
-bool Logger::colorEnabled()
-{
+bool Logger::colorEnabled() {
     return colorStorage();
 }
 
-void Logger::plain(const std::string& text)
-{
+void Logger::plain(const std::string& text) {
     if (levelStorage() == LogLevel::Silent) {
         return;
     }
     std::cout << text << '\n';
 }
 
-void Logger::debug(const std::string& text)
-{
+void Logger::debug(const std::string& text) {
     if (static_cast<int>(levelStorage()) > static_cast<int>(LogLevel::Debug)) {
         return;
     }
     emit(std::cout, wrap(kDim, "[debug] "), wrap(kDim, text));
 }
 
-void Logger::info(const std::string& text)
-{
+void Logger::info(const std::string& text) {
     if (static_cast<int>(levelStorage()) > static_cast<int>(LogLevel::Info)) {
         return;
     }
     emit(std::cout, wrap(kCyan, "[info] "), text);
 }
 
-void Logger::success(const std::string& text)
-{
+void Logger::success(const std::string& text) {
     if (static_cast<int>(levelStorage()) > static_cast<int>(LogLevel::Info)) {
         return;
     }
     emit(std::cout, wrap(kGreen, "[ok] "), text);
 }
 
-void Logger::warn(const std::string& text)
-{
+void Logger::warn(const std::string& text) {
     if (static_cast<int>(levelStorage()) > static_cast<int>(LogLevel::Warn)) {
         return;
     }
     emit(std::cerr, wrap(kYellow, "[warn] "), text);
 }
 
-void Logger::error(const std::string& text)
-{
+void Logger::error(const std::string& text) {
     if (levelStorage() == LogLevel::Silent) {
         return;
     }
     emit(std::cerr, wrap(kRed, "[error] "), wrap(kRed, text));
 }
 
-std::string Logger::red(const std::string& text)
-{
+std::string Logger::red(const std::string& text) {
     return wrap(kRed, text);
 }
 
-std::string Logger::green(const std::string& text)
-{
+std::string Logger::green(const std::string& text) {
     return wrap(kGreen, text);
 }
 
-std::string Logger::yellow(const std::string& text)
-{
+std::string Logger::yellow(const std::string& text) {
     return wrap(kYellow, text);
 }
 
-std::string Logger::cyan(const std::string& text)
-{
+std::string Logger::cyan(const std::string& text) {
     return wrap(kCyan, text);
 }
 
-std::string Logger::bold(const std::string& text)
-{
+std::string Logger::bold(const std::string& text) {
     return wrap(kBold, text);
 }
 
-std::string Logger::dim(const std::string& text)
-{
+std::string Logger::dim(const std::string& text) {
     return wrap(kDim, text);
 }
 
-} // namespace minigit
+}  // namespace minigit

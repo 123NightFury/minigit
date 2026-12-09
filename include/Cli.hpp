@@ -9,13 +9,11 @@
 #include <string>
 #include <vector>
 
-namespace minigit
-{
+namespace minigit {
 
 /// `minigit <command> [args...] [options]` 解析后的结果。
-struct CliOptions
-{
-    std::string command;            ///< init/status/add/commit/log/branch/checkout/merge/help/version
+struct CliOptions {
+    std::string command;  ///< init/status/add/commit/log/branch/checkout/merge/help/version
     std::vector<std::string> args;  ///< 位置参数，如 add 的文件名、branch 的分支名
     std::string message;            ///< -m/--message
     std::string author;             ///< --author，缺省 "unknown"
@@ -34,4 +32,4 @@ int runCli(int argc, char** argv);
 /// 帮助文本（多行）。
 std::string helpText();
 
-} // namespace minigit
+}  // namespace minigit

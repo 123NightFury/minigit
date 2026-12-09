@@ -58,7 +58,7 @@ git push -u origin feat/A-core
   ```
 
   或在 VS Code 里装 clang-format 插件，设置 `"editor.formatOnSave": true`。
-- 缩进 4 空格，禁用 Tab；行宽 100。
+- 缩进 4 空格，禁用 Tab；行宽 100；括号紧跟语句（`if (x) {`、函数左括号不另起一行）。
 - 命名：类 `PascalCase`、函数 `camelCase`、成员变量 `name_`、常量 `kPascalCase`、宏全大写。
 - 每个头文件必须有 `#pragma once`；每个 `.cpp` 必须包含自己对应的头文件。
 - 不允许 `using namespace std;`（头文件里更不允许）。
@@ -72,10 +72,8 @@ git push -u origin feat/A-core
 
 ```cpp
 // ==========================================
-// [AI-Generated Code]
-// 生成工具：ChatGPT / GitHub Copilot / Claude
-// 功能描述：生成了文件路径校验的底层逻辑
-// 人工修改：A同学修复了未处理隐藏目录的边界情况
+// [AI-Generated Code] 生成工具：ChatGPT / GitHub Copilot / Claude
+// 功能描述：生成了文件路径校验的底层逻辑 ｜ 人工修改：A同学修复了隐藏目录的边界情况
 // ==========================================
 ```
 
