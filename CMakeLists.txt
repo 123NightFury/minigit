@@ -141,6 +141,13 @@ target_link_libraries(minigit_core PUBLIC nlohmann_json::nlohmann_json)
 target_link_libraries(minigit_core PUBLIC Threads::Threads)   # 任务四 Logger 文件 sink 用 std::mutex
 minigit_set_warnings(minigit_core)
 
+# MinGW 下默认动态链接 libstdc++/libgcc/libwinpthread，双击 exe 时若 PATH 里没有
+# D:/Apps/ucrt64/bin 就会报"找不到 libstdc++-6.dll"直接打不开。
+# 对两个可执行目标静态链接运行库，让它们成为可以单独双击运行的独立程序。
+if(MINGW)
+    set(MINIGIT_STANDALONE_LINK_OPTIONS -static)
+endif()
+
 # 目标二：minigit 可执行程序（B 的 CLI + 入口）
 # 只有这个目标链接 FTXUI，测试目标不链接，编译测试会快很多。
 add_executable(minigit
@@ -161,6 +168,9 @@ if(MINIGIT_WITH_TUI)
 endif()
 
 minigit_set_warnings(minigit)
+if(MINGW)
+    target_link_options(minigit PRIVATE ${MINIGIT_STANDALONE_LINK_OPTIONS})
+endif()
 
 # 目标三：test_minigit 测试程序（B 的 Catch2 用例）
 if(MINIGIT_BUILD_TESTS)
@@ -197,6 +207,9 @@ if(MINIGIT_BUILD_TESTS)
     target_include_directories(test_minigit PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
     target_link_libraries(test_minigit PRIVATE minigit_core Catch2::Catch2WithMain)
     minigit_set_warnings(test_minigit)
+    if(MINGW)
+        target_link_options(test_minigit PRIVATE ${MINIGIT_STANDALONE_LINK_OPTIONS})
+    endif()
 
     enable_testing()
     add_test(NAME minigit_unit_tests COMMAND test_minigit)
