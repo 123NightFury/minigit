@@ -1,50 +1,106 @@
+
+// 功能描述：定义提交对象 Commit 的字段与 JSON 序列化契约 
 // ==========================================
-// [AI-Generated Code] 生成工具：Claude (WorkBuddy)
-// 功能描述：定义提交对象 Commit 的字段与 JSON 序列化契约 ｜ 人工修改：待补充
-// ==========================================
+//
+// ============================================================================
+// 【这个文件是干什么的】—— 一句话：定义"一次提交"长什么样
+// ============================================================================
+//   在 Git 里，每次 commit 都会存下一条记录：谁、什么时候、在哪条分支、
+//   写了什么说明、它的上一个提交是谁、以及它自己的编号（hash）。
+//   这个 struct 就是那条记录的 C++ 版本 —— 只有 6 个字段，非常好背。
+//
+//   注意：这个文件**不存文件内容**。文件内容存在 ObjectStore（对象库）里，
+//   提交记录只负责"把一次提交的元信息串起来"。
+//   它们的关系像"快递单"和"包裹"：单子上写着信息，包裹本身在仓库里。
+//
+// ============================================================================
+// 【为什么这个文件被反复强调"不能随便改"】
+// ============================================================================
+//   它是 A 同学（底层）和 B 同学（命令行/日志界面）之间的**数据契约**。
+//   B 写的 `minigit log` 要读这些字段来排版表格，A 写的 commit 要按这些字段
+//   存进文件。字段名只要改一个字（比如 message 改成 msg），B 的代码当场编译不过。
+//   所以规则是：想加字段 -> 先改这个文件 + docs/contract.md + 通知对方。
+//   这就是"接口契约"的实际含义。
+//
+// ============================================================================
+// 【6 个字段用大白话解释】
+// ============================================================================
+//   id        —— 这次提交的"身份证号"，40 个十六进制字符（SHA-1 算出来的）。
+//                内容一样，id 就一样；内容改一个字，id 完全变。
+//   parent    —— 上一次提交的 id。第一次提交没有父亲，留空字符串 ""。
+//                正因为有这个指针，提交才能连成一条链（DAG 图）。
+//   branch    —— 这次提交发生在哪条分支上，比如 "main"。
+//   message   —— 你写的那句说明，比如 "第一次提交"。
+//   author    —— 作者名字，不填就记 "unknown"。
+//   timestamp —— Unix 时间戳（从 1970-01-01 00:00:00 UTC 起的秒数）。
+//                用数字存是国际惯例：不管什么语言、什么时区，解析都不会错。
+// ============================================================================
 #pragma once
 
-#include <cstdint>
-#include <string>
+#include <cstdint>  // std::int64_t：明确 64 位的整数。时间戳用它，避免 int 在某些平台只有 32 位
 
-#include <nlohmann/json.hpp>
+#include <string>  // std::string
+
+#include <nlohmann/json.hpp>  // 第三方 JSON 库（只用一个头文件版，见 CMakeLists 里的说明）
 
 namespace minigit {
 
-/// 一条提交记录。
-/// 【数据格式契约】6 个字段、类型、JSON Key 全部固定，见 docs/contract.md：
-/// { "id":"<40 hex>", "parent":"", "branch":"main",
-///   "message":"first commit", "author":"A", "timestamp":1730000000 }
-/// 任何一方想加字段，必须先改这个头文件 + docs/contract.md，并通知对方。
+// ============================================================================
+// 数据结构：Commit
+// ============================================================================
+// struct 和 class 的唯一区别是：struct 的成员默认是 public（谁都看得见、能改）。
+// 这里故意用 struct，因为这个对象就是"一包数据"，没必要藏起来。
+//
+// 【数据格式契约】6 个字段、类型、JSON Key 全部固定，见 docs/contract.md：
+//   { "id":"<40 hex>", "parent":"", "branch":"main",
+//     "message":"first commit", "author":"A", "timestamp":1730000000 }
 struct Commit {
     std::string id;              ///< 40 位小写十六进制内容地址
-    std::string parent;          ///< 父提交 id；根提交为空字符串
+    std::string parent;          ///< 父提交 id；根提交（第一次提交）为空字符串
     std::string branch;          ///< 提交时所在分支名，如 "main"
     std::string message;         ///< 提交说明（单行摘要即可）
     std::string author;          ///< 作者，缺省 "unknown"
-    std::int64_t timestamp = 0;  ///< Unix 时间戳（秒）
+    std::int64_t timestamp = 0;  ///< Unix 时间戳（秒）。= 0 是默认值，避免忘了赋值读到垃圾数据
 
-    /// 根提交（没有父提交）？
+    // ---- 下面是 4 个"小工具"成员函数，都只读不写（末尾的 const 就是这个意思）----
+
+    /// 根提交（没有父提交）？—— 也就是"这个仓库的第一次提交"
+    /// 实现只有一行：return parent.empty();
     bool isRoot() const noexcept;
 
-    /// 前 7 位短 id，给日志表格用。
+    /// 前 7 位短 id，给日志表格用。—— 真正的 Git 也这么干（git log 显示 7 位）
+    /// 为什么要短？40 位太长，一屏放不下；7 位在小型项目里已经不会重复了。
     std::string shortId() const;
 
     /// 校验字段合法性，不合法抛 ParseError（例如 id 不是 40 位十六进制）。
+    /// 为什么需要它？因为 index/objects 里的 JSON 是磁盘文件，被人手动改过的可能性
+    /// 永远存在。读进来先校验一遍，比后面拿着脏数据算半天再崩要容易排查得多。
     void validate() const;
 
+    // 比较两个提交是不是"同一次提交"（6 个字段全相等）。
+    // 有了它，测试里就能写 assert(a == b)，不用逐个字段比。
     bool operator==(const Commit& other) const;
-    bool operator!=(const Commit& other) const;
+    bool operator!=(const Commit& other) const;//运算符重载
 };
 
-// ---- JSON 序列化（nlohmann/json ADL 钩子，A 在 commit.cpp 实现）----
-void to_json(nlohmann::json& j, const Commit& c);
-void from_json(const nlohmann::json& j, Commit& c);
+// ============================================================================
+// JSON 序列化：把 Commit 变成 JSON 文本，以及从 JSON 文本变回来
+// ============================================================================
+// 这两个函数是给 nlohmann/json 用的"钩子"（ADL 机制）。一旦你在 commit.cpp 里
+// 实现了它们，整个项目就能这样写，非常省事：
+//       nlohmann::json j = commit;      // 自动调用 to_json
+//       Commit c = j.get<Commit>();     // 自动调用 from_json
+// OOP 里这叫"序列化 / 反序列化"。为什么要转 JSON？因为要存进文件、以后还能读回来。
+void to_json(nlohmann::json& j, const Commit& c);    // C++ 对象 -> JSON
+void from_json(const nlohmann::json& j, Commit& c);  // JSON -> C++ 对象
 
 /// 按规范字符串生成提交 id（A 实现；骨架期已给出 SHA-1 版本可直接用）。
+/// 所谓"规范字符串"= 6 个字段按固定顺序拼成的一段文本，它的 SHA-1 就是 id。
+/// 顺序、分隔符一旦变动，同一份内容算出来的 id 就不同了 —— 所以这个格式也是契约。
 std::string makeCommitId(const Commit& c);
 
 /// 计算任意字节串的 SHA-1 十六进制摘要（底层工具函数，A 可复用来算文件 hash）。
+/// 手写实现，不依赖 OpenSSL —— 这是本项目的加分项之一，见 commit.cpp 第 34 行。
 std::string sha1Hex(const std::string& data);
 
 }  // namespace minigit

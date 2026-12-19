@@ -40,7 +40,7 @@ TEST_CASE("Dummy Test") {
 }
 
 TEST_CASE("init 会建出完整的仓库骨架", "[repo]") {
-    minigit::Logger::setLevel(minigit::LogLevel::Silent);  // 测试输出保持干净
+    minigit::Logger::setLevel(minigit::LogLevel::Error);  // 测试输出保持干净
 
     minigit_test::TempDir temp;
     Repository repo(temp.path());
@@ -62,7 +62,7 @@ TEST_CASE("init 会建出完整的仓库骨架", "[repo]") {
 }
 
 TEST_CASE("重复 init 抛 RepositoryError", "[repo][error]") {
-    minigit::Logger::setLevel(minigit::LogLevel::Silent);
+    minigit::Logger::setLevel(minigit::LogLevel::Error);
     minigit_test::TempDir temp;
     Repository repo(temp.path());
     repo.init();

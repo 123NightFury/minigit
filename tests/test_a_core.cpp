@@ -42,7 +42,7 @@ std::string readFile(const std::filesystem::path& file) {
 
 /// 让测试输出保持干净（Logger 默认会打印 info）。
 struct QuietLog {
-    QuietLog() { minigit::Logger::setLevel(minigit::LogLevel::Silent); }
+    QuietLog() { minigit::Logger::setLevel(minigit::LogLevel::Error); }
     ~QuietLog() { minigit::Logger::setLevel(minigit::LogLevel::Info); }
 };
 
