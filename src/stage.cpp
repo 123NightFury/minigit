@@ -215,7 +215,9 @@ void Stage::add(const fs::path& repo_root, const fs::path& file) {
         throw PathError("路径越出了仓库根目录: " + file.string());
     }
     // 安全检查 2：不许把 .minigit/ 内部文件加进来（否则仓库会"自我包含"，越滚越大）
-    if (startsWith(key, RepoLayout::kRootDir)) {
+    // 注意要连斜杠一起比较：".minigitignore" 是合法的项目配置文件，不能被当成 ".minigit/" 内部文件。
+    const std::string internal_prefix = std::string(RepoLayout::kRootDir) + "/";
+    if (startsWith(key, internal_prefix)) {
         throw PathError("不能把 " + std::string(RepoLayout::kRootDir) + "/ 里的内部文件加入暂存区");
     }
 

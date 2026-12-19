@@ -99,12 +99,14 @@ namespace minigit {
             return node;
         }
 
-        std::map<std::string, std::string> collectRefs(const std::vector<Commit>& commits) {
+        // 分支标签必须读"当前分支指针"（refs/heads/<名>），而不是提交对象生成时记下的
+        // commit.branch：快进合并后 main 会指向一个当初在 fast 上生成的提交，用后者会画错标签。
+        std::map<std::string, std::string> collectRefs(const Repository& repository) {
             std::map<std::string, std::string> refs;
-            for (const Commit& commit : commits) {
-                if (commit.branch.empty() || commit.id.empty())
-                    continue;
-                refs.emplace(commit.branch, commit.id);
+            for (const std::string& branch : repository.listBranches()) {
+                const std::string id = repository.branchCommitId(branch);
+                if (!id.empty())
+                    refs.emplace(branch, id);
             }
             return refs;
         }
@@ -157,7 +159,7 @@ namespace minigit {
             else
                 headId = commits.front().id;      // 兜底：log 的第一条就是最新提交
 
-            Graph graph = buildGraph(nodes, collectRefs(commits), current, headId);
+            Graph graph = buildGraph(nodes, collectRefs(repository), current, headId);
 
             // -v 时把布局过程的提示（断链、被跳过的分支）打出来，方便定位数据问题。
             if (options.verbose) {
