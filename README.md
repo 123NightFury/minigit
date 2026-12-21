@@ -3,8 +3,8 @@
 一个用 **C++20** 写的迷你 Git，支持仓库初始化、暂存区、提交链、分支与合并，带终端 UI 和单元测试。
 课程大作业项目，由 A、B 两人并行开发。
 
-> 当前状态：**骨架已跑通**（CMake 三目标可编译、Catch2 测试全绿、`minigit init` 可用）。
-> 剩余实现任务见 [`docs/todo.md`](docs/todo.md)，接口约定见 [`docs/contract.md`](docs/contract.md)。
+> 当前状态：**功能已完成**（A 端核心 + B 端 CLI / 泳道图 / 交互分页；96 个 Catch2 用例、493 条断言全部通过）。
+> 常用命令见 [`docs/minigit常用命令.md`](docs/minigit常用命令.md)，验收讲解见 [`docs/验收讲解脚本.md`](docs/验收讲解脚本.md)，接口约定见 [`docs/contract.md`](docs/contract.md)。
 
 ## 目录结构
 

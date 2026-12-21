@@ -309,9 +309,7 @@ namespace minigit {
     }  // namespace
 
     std::string helpText() {
-        return R"(minigit - 一个用 C++20 写的迷你 Git（课程大作业）
-
-用法:
+        return R"(用法:
   minigit <命令> [参数...] [选项]
 
 命令:
